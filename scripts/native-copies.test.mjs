@@ -7,6 +7,7 @@ import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {inspectNativeCopies} from './native-copies.mjs';
+import {versions,verifyCandidateInstall} from './agent-consumer/candidate.mjs';
 const pins={footprintjs:'11.0.0',agentfootprint:'14.0.0',foottrace:'1.11.1'};
 const ambiguous='Native census encountered an ambiguous module-container spelling';
 async function lookupModules(dir) {
@@ -26,6 +27,15 @@ async function fixture(t) {
 }
 test('canonical physical identities pass without package execution',async t=>{
  const f=await fixture(t);assert.deepEqual(await inspectNativeCopies(f.root,pins),pins);
+});
+test('the agent development check has separate exact pins and the same single-owner requirement',async t=>{
+ const f=await fixture(t);
+ await assert.rejects(()=>verifyCandidateInstall(f.root),/exact development candidate/);
+ for(const [name,version] of Object.entries(versions))await f.pkg(name,name,version);
+ await verifyCandidateInstall(f.root);
+ await assert.rejects(()=>inspectNativeCopies(f.root,versions),/exact native versions/);
+ await f.pkg('nested/node_modules/foottrace','foottrace',versions.foottrace);
+ await assert.rejects(()=>verifyCandidateInstall(f.root),/one physical foottrace/);
 });
 for(const path of ['second-record','@scope/alias','parent/node_modules/record','.cache/record','.bin','.bin/hidden/node_modules/record','parent/vendor/node_modules/record'])
  test('refuse a second native identity at '+path,async t=>{

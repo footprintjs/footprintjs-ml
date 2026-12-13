@@ -6,6 +6,13 @@ const names=['footprintjs','agentfootprint','foottrace'];
 export async function inspectNativeCopies(root,expected) {
  assert.deepEqual(Object.keys(expected).sort(),[...names].sort(),'Expected the closed native cohort');
  for(const name of names)assert.match(expected[name],/^\d+\.\d+\.\d+$/,'Expected exact native versions');
+ const versions=await installedNativeVersions(root);
+ for(const name of names)assert.equal(versions[name],expected[name],`Installed ${name} version differs`);
+ return versions;
+}
+
+/** One physical owner per package. Release and candidate checks apply their own version policies. */
+export async function installedNativeVersions(root) {
  const base=await realpath(join(root,'node_modules'));
  const owners=new Map(names.map(name=>[name,new Map()])),visited=new Map();
  async function visit(path,kind) {
@@ -61,8 +68,7 @@ export async function inspectNativeCopies(root,expected) {
  for(const name of names) {
   const copies=owners.get(name);
   assert.equal(copies.size,1,`Expected one physical ${name} installation`);
-  const version=copies.values().next().value;
-  assert.equal(version,expected[name],`Installed ${name} version differs`);versions[name]=version;
+  versions[name]=copies.values().next().value;
  }
  return versions;
 }
